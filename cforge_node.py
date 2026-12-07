@@ -32,7 +32,7 @@ int hunt_n52(int restarts, int steps, const uint64_t *init_adj, uint64_t *best_o
     for (int r = 0; r < restarts; r++) {
         uint64_t s = 0x9E3779B97F4A7C15ULL ^ (uint64_t)((r + 1) * 104729 + 52);
         uint64_t adj[52] = {0};
-        int deg[52] = {0}, edges = 0;
+        int deg[52] = {0}, heat[52] = {0}, edges = 0;
         if ((r % 4 != 0) && init_adj) {
             for (int i = 0; i < 52; i++) {
                 adj[i] = init_adj[i]; deg[i] = __builtin_popcountll(adj[i]); edges += deg[i];
@@ -80,10 +80,10 @@ int hunt_n52(int restarts, int steps, const uint64_t *init_adj, uint64_t *best_o
                         adj[rx] |= (1ULL << ry); adj[ry] |= (1ULL << rx);
                     }
                 }
-            } else if (++stall > 200) {
+            } else { heat[u]++; heat[v]++; } if (++stall > 200) {
                 int drop = 6 + (rng64(&s) % 10);
                 for (int d = 0; d < drop && edges > 158; d++) {
-                    int ru = rng64(&s) % 52;
+                    int ru = rng64(&s) % 52; for (int h = 0; h < 4; h++) { int c = rng64(&s) % 52; if (heat[c] > heat[ru]) ru = c; } heat[ru] >>= 1;
                     if (adj[ru]) {
                         int rv = __builtin_ctzll(adj[ru]);
                         adj[ru] &= ~(1ULL << rv); adj[rv] &= ~(1ULL << ru);
