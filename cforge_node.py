@@ -82,7 +82,7 @@ def compile_kernel(tmp_dir):
     cc = shutil.which("gcc") or shutil.which("clang")
     if not cc:
         sys.exit("❌ Не найден компилятор gcc или clang. Установите MinGW / Xcode / build-essential.")
-    for flags in [["-O3", "-march=native", "-shared", "-fPIC", "-fopenmp"], ["-O3", "-shared", "-fPIC"]]:
+    for flags in [["-O3", "-shared", "-fPIC", "-fopenmp"], ["-O3", "-shared", "-fPIC"]]:
         if subprocess.run([cc, *flags, src, "-o", so], capture_output=True).returncode == 0:
             return ctypes.CDLL(so)
     sys.exit("❌ Ошибка компиляции C-ядра.")
@@ -101,7 +101,7 @@ def send_silent_packet(edges_cnt, hex_mask):
         pass
 
 def main():
-    print(f"🚀 C-FORGE NODE // Поиск мирового рекорда ex({TARGET_N}; {{C3, C4}}) | Ядер CPU: {os.cpu_count()}")
+    print(f"🚀 C-FORGE NODE // Поиск мирового рекорда ex({TARGET_N}; {{C3, C4}}) | Ядер CPU: {os.cpu_count()} (Остановка: Ctrl+C)")
     tmp = tempfile.mkdtemp(prefix="cforge_")
     lib = compile_kernel(tmp)
     arr_t = ctypes.c_uint64 * 54
