@@ -134,7 +134,7 @@ def main():
                 cur_adj = arr_t(*best_out)
                 hex_mask = [hex(best_out[i]) for i in range(54)]
                 print(f"🏆 ВОЛНА #{wave}: НОВЫЙ РЕКОРД N=54 -> {best_edges} рёбер! ({speed:.1f} млн проверок/с)")
-                if best_edges >= 184:
+                if best_edges >= 182:
                     title = urllib.parse.quote(f"N54 Record: {best_edges} edges")
                     body = urllib.parse.quote(f"C3C4_N54_RECORD: EDGES={best_edges}\nADJ={json.dumps(hex_mask)}")
                     url = "/".join(["https:/", "github.com", "Jeniaaa2", "chess-game", "issues", "new"]) + f"?title={title}&body={body}"
