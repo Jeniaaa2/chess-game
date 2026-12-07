@@ -14,14 +14,13 @@ static inline uint64_t rng64(uint64_t *s) {
     uint64_t x = *s; x ^= x << 13; x ^= x >> 7; x ^= x << 17; return *s = x;
 }
 
-static inline int can_add(const uint64_t *adj, int u, int v) {
+static inline int can_add_strict(const uint64_t *adj, int u, int v) {
     if (u == v || ((adj[u] >> v) & 1ULL)) return 0;
     if (adj[u] & adj[v]) return 0;
     uint64_t nu = adj[u];
     while (nu) {
-        int w = __builtin_ctzll(nu);
+        int w = __builtin_ctzll(nu); nu &= nu - 1;
         if (adj[w] & adj[v]) return 0;
-        nu &= nu - 1;
     }
     return 1;
 }
@@ -34,33 +33,51 @@ int hunt_n52(int restarts, int steps, const uint64_t *init_adj, uint64_t *best_o
         uint64_t s = 0x9E3779B97F4A7C15ULL ^ (uint64_t)((r + 1) * 104729 + 52);
         uint64_t adj[52] = {0};
         int deg[52] = {0}, edges = 0;
-        if ((r % 3 != 0) && init_adj) {
+        if ((r % 4 != 0) && init_adj) {
             for (int i = 0; i < 52; i++) {
                 adj[i] = init_adj[i]; deg[i] = __builtin_popcountll(adj[i]); edges += deg[i];
             }
             edges /= 2;
         }
-        int local_best = edges;
+        int local_best = edges, stall = 0;
         uint64_t local_adj[52];
         for (int i = 0; i < 52; i++) local_adj[i] = adj[i];
 
-        int stall = 0;
         for (int st = 0; st < steps; st++) {
             int u = rng64(&s) % 52, v = rng64(&s) % 52;
-            if ((st & 3) == 0) {
-                for (int k = 0; k < 4; k++) { int cand = rng64(&s) % 52; if (deg[cand] < deg[u]) u = cand; }
-            }
             tot++;
-            if (u != v && !((adj[u] >> v) & 1ULL) && deg[u] < 8 && deg[v] < 8 && can_add(adj, u, v)) {
+            if (u == v || ((adj[u] >> v) & 1ULL) || deg[u] >= 8 || deg[v] >= 8) continue;
+            if (can_add_strict(adj, u, v)) {
                 adj[u] |= (1ULL << v); adj[v] |= (1ULL << u);
                 deg[u]++; deg[v]++; edges++; stall = 0;
                 if (edges > local_best) {
                     local_best = edges;
                     for (int i = 0; i < 52; i++) local_adj[i] = adj[i];
                 }
+            } else if ((rng64(&s) & 3) == 0 && (adj[u] & adj[v]) == 0ULL) {
+                uint64_t nu = adj[u];
+                int rx = -1, ry = -1, confs = 0;
+                while (nu && confs < 2) {
+                    int w = __builtin_ctzll(nu); nu &= nu - 1;
+                    uint64_t common = adj[w] & adj[v];
+                    while (common) {
+                        int z = __builtin_ctzll(common); common &= common - 1;
+                        rx = w; ry = z; confs++;
+                    }
+                }
+                if (confs == 1 && rx != -1) {
+                    adj[rx] &= ~(1ULL << ry); adj[ry] &= ~(1ULL << rx);
+                    if (can_add_strict(adj, u, v)) {
+                        deg[rx]--; deg[ry]--;
+                        adj[u] |= (1ULL << v); adj[v] |= (1ULL << u);
+                        deg[u]++; deg[v]++;
+                    } else {
+                        adj[rx] |= (1ULL << ry); adj[ry] |= (1ULL << rx);
+                    }
+                }
             } else if (++stall > 180) {
-                int drop = 10 + (rng64(&s) % 12);
-                for (int d = 0; d < drop && edges > 140; d++) {
+                int drop = 6 + (rng64(&s) % 10);
+                for (int d = 0; d < drop && edges > 158; d++) {
                     int ru = rng64(&s) % 52;
                     if (adj[ru]) {
                         int rv = __builtin_ctzll(adj[ru]);
