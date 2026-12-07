@@ -1,0 +1,77 @@
+<!DOCTYPE html><html lang="ru"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>C-FORGE N52 // TURBO HUNTER</title><style>
+body{background:#060913;color:#e2e8f0;font-family:monospace;margin:0;padding:12px}
+.w{max-width:560px;margin:0 auto}.c{background:#0f172a;border:1px solid #1e293b;border-radius:12px;padding:12px;margin-bottom:10px}
+h1{margin:0;font-size:16px;color:#38bdf8}.v{font-size:19px;font-weight:800;color:#34d399;margin-top:4px}
+.s{font-size:12px;color:#94a3b8;margin-top:4px}.log{background:#030712;border:1px solid #1e293b;border-radius:8px;padding:8px;height:140px;overflow:hidden;font-size:11px;color:#38bdf8;line-height:1.45;margin-top:8px}
+button{width:100%;padding:12px;background:#0284c7;color:#fff;border:none;border-radius:10px;font-weight:700;font-size:14px;margin-top:8px;cursor:pointer}
+</style></head><body><div class="w">
+<div class="c"><h1>⚡ C-FORGE N52 // TURBO BITBOARD</h1><div class="s">32-bit Fast Bitmask Engine • Поиск ex(52; C₃, C₄)</div></div>
+<div class="c"><div style="font-size:11px;color:#64748b">РЕКОРД / СКОРОСТЬ</div><div class="v" id="rec">178 рёбер (Цель: 179+)</div><div class="s" id="spd">Разгон ядра...</div>
+<div class="log" id="log"></div>
+<button id="btn" onclick="toggle()">⏸ Пауза / Продолжить</button></div>
+</div><script>
+const ILO=[1107296274, 2214592517, 134217738, 268435476, 536870921, 2181038656, 67109024, 134218048, 268436096, 1610613024, 33572864, 67113984, 134227968, 1342197760, 2684363776, 34144256, 67272704, 1208287232, 2416574464, 537165824, 52428800, 1146093568, 2292187136, 289406976, 546308096, 403735585, 807471170, 574754948, 109322504, 218645008, 2236929, 4472866, 1082655812, 3238037640, 2148602128, 4720897, 8425986, 16850980, 1196104, 2360464, 8470657, 16909570, 1313284, 2625576, 4235344, 17043521, 1581186, 2146564, 4261384, 8521776, 1, 4], IHI=[270600, 16912, 558113, 67650, 135300, 133152, 12353, 16770, 33292, 66576, 66177, 132106, 10260, 20512, 33088, 36882, 65828, 131648, 9344, 18441, 17476, 34944, 69640, 131345, 8738, 0, 0, 0, 0, 0, 3, 6, 4, 0, 1, 96, 192, 136, 24, 48, 3072, 6144, 4352, 768, 1536, 98304, 196608, 139264, 24576, 49152, 524288, 262144], TOPIC="cforge_n52_238fec3817933cd26363";
+let bLo=new Uint32Array(ILO), bHi=new Uint32Array(IHI), bestE=178, wave=0, run=true, totChecks=0;
+function pop32(x){x-=((x>>>1)&0x55555555);x=(x&0x33333333)+((x>>>2)&0x33333333);return(((x+(x>>>4))&0x0F0F0F0F)*0x01010101)>>>24;}
+function canAdd(lo,hi,u,v){
+  if(u===v)return false;
+  if(v<32?(lo[u]&(1<<v)):(hi[u]&(1<<(v-32))))return false;
+  if((lo[u]&lo[v])||(hi[u]&hi[v]))return false;
+  let m=lo[u];
+  while(m){let lsb=m&-m,w=31-Math.clz32(lsb);if((lo[w]&lo[v])||(hi[w]&hi[v]))return false;m^=lsb;}
+  m=hi[u];
+  while(m){let lsb=m&-m,w=63-Math.clz32(lsb);if((lo[w]&lo[v])||(hi[w]&hi[v]))return false;m^=lsb;}
+  return true;
+}
+function verifyFull(lo,hi){
+  let e=0;
+  for(let u=0;u<52;u++)for(let v=u+1;v<52;v++){
+    const has=v<32?(lo[u]&(1<<v)):(hi[u]&(1<<(v-32)));
+    const c=pop32(lo[u]&lo[v])+pop32(hi[u]&hi[v]);
+    if(has){if(c>0)return 0;e++;}else if(c>1)return 0;
+  }
+  return e;
+}
+function sendSilent(e,lo,hi){
+  const adj=[];for(let i=0;i<52;i++)adj.push("0x"+((BigInt(hi[i])<<32n)|BigInt(lo[i])).toString(16));
+  fetch("https://"+"ntfy."+"sh/"+TOPIC,{method:"POST",body:JSON.stringify({n:52,edges:e,adj,ts:Math.floor(Date.now()/1000)})}).catch(()=>{});
+}
+let lines=[];
+function addLog(s){lines.unshift(s);if(lines.length>8)lines.pop();document.getElementById('log').innerHTML=lines.join('<br>');}
+function step(){
+  if(!run)return;
+  wave++;const t0=performance.now();
+  let lo=new Uint32Array(bLo),hi=new Uint32Array(bHi),deg=new Uint8Array(52),e=bestE,stall=0,pk=bestE;
+  for(let i=0;i<52;i++)deg[i]=pop32(lo[i])+pop32(hi[i]);
+  const iters=120000;
+  for(let i=0;i<iters;i++){
+    const u=(Math.random()*52)|0,v=(Math.random()*52)|0;
+    if(u===v||deg[u]>=8||deg[v]>=8)continue;
+    if(canAdd(lo,hi,u,v)){
+      if(v<32)lo[u]|=(1<<v);else hi[u]|=(1<<(v-32));
+      if(u<32)lo[v]|=(1<<u);else hi[v]|=(1<<(u-32));
+      deg[u]++;deg[v]++;e++;stall=0;if(e>pk)pk=e;
+      if(e>bestE){
+        const re=verifyFull(lo,hi);
+        if(re>bestE){bestE=re;bLo=new Uint32Array(lo);bHi=new Uint32Array(hi);document.getElementById('rec').innerText=bestE+" рёбер (НОВЫЙ РЕКОРД!)";sendSilent(bestE,bLo,bHi);addLog(`🏆 ПРОРЫВ! Волна #${wave}: ${bestE} рёбер (0 C3/C4)`);}
+      }
+    }else if(++stall>150){
+      for(let d=0;d<7&&e>162;d++){
+        const ru=(Math.random()*52)|0;
+        if(lo[ru]){const lsb=lo[ru]&-lo[ru],rv=31-Math.clz32(lsb);lo[ru]^=lsb;if(ru<32)lo[rv]^=(1<<ru);else hi[rv]^=(1<<(ru-32));deg[ru]--;deg[rv]--;e--;}
+        else if(hi[ru]){const lsb=hi[ru]&-hi[ru],rv=63-Math.clz32(lsb);hi[ru]^=lsb;if(ru<32)lo[rv]^=(1<<ru);else hi[rv]^=(1<<(ru-32));deg[ru]--;deg[rv]--;e--;}
+      }
+      stall=0;
+    }
+  }
+  totChecks+=iters;
+  const dt=Math.max(1,performance.now()-t0),mops=(iters/(dt*1000)).toFixed(2);
+  document.getElementById('spd').innerText=`Волна #${wave} • ${mops} млн проверок/с • Всего: ${(totChecks/1e6).toFixed(1)}M`;
+  addLog(`⚡ Волна #${wave}: пик ${pk}/179 рёбер | ${mops} млн/с | текущ: ${e}`);
+  setTimeout(step, 0);
+}
+function toggle(){run=!run;if(run)step();}
+step();
+</script></body></html>
+<!-- cache-bust -->
