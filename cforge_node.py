@@ -140,7 +140,7 @@ def compile_kernel(tmp_dir):
     sys.exit("❌ Ошибка компиляции.")
 
 def main():
-    print(f"🚀 C-FORGE NODE // Строгий поиск ex(52; {C3, C4}) | Ядер CPU: {os.cpu_count()} (Остановка: Ctrl+C)")
+    print(f"🚀 C-FORGE NODE // Строгий поиск ex(52; C3, C4) | Ядер CPU: {os.cpu_count()} (Остановка: Ctrl+C)")
     tmp = tempfile.mkdtemp(prefix="cforge_")
     lib = compile_kernel(tmp)
     arr_t = ctypes.c_uint64 * 52
