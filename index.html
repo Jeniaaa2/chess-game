@@ -1,83 +1,31 @@
-<!DOCTYPE html>
-<html lang="ru">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
-<title>STEGO VAULT // JENIA</title>
-<style>
-*{box-sizing:border-box;margin:0;padding:0}
-body{background:#030806;color:#00ff41;font-family:monospace;padding:12px;display:flex;flex-direction:column;align-items:center;min-height:100vh}
-.w{width:100%;max-width:460px;background:#07130c;border:1px solid #00ff41;border-radius:8px;padding:14px;box-shadow:0 0 20px rgba(0,255,65,0.2)}
-header{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #004d1a;padding-bottom:8px;margin-bottom:12px}
-h1{font-size:15px}.b{background:#00290e;border:1px solid #00ff41;padding:2px 6px;border-radius:4px;font-size:10px}
-.up{border:2px dashed #00ff41;background:#040d07;border-radius:8px;padding:15px;text-align:center;cursor:pointer;margin-bottom:10px;display:block}
-input[type=file]{display:none}
-#prev{max-width:100%;max-height:130px;border-radius:6px;margin:0 auto 10px;display:none;border:1px solid #00ff41}
-input[type=text],textarea{width:100%;background:#020704;border:1px solid #006622;color:#e2e8f0;padding:9px;border-radius:6px;font-family:monospace;font-size:13px;margin-bottom:8px;outline:none}
-textarea{height:75px;resize:none}
-.btns{display:flex;gap:8px;margin-bottom:10px}
-button{flex:1;padding:12px 4px;border:1px solid #00ff41;border-radius:6px;font-family:monospace;font-weight:bold;font-size:12px;cursor:pointer;background:#003311;color:#00ff41}
-button:active{background:#00ff41;color:#000}
-button.dec{border-color:#38bdf8;color:#38bdf8;background:#051e30}
-#out{background:#020704;border:1px solid #004d1a;padding:10px;border-radius:6px;font-size:12px;color:#ffd700;word-break:break-word;display:none}
-</style>
-</head>
-<body>
-<div class="w">
-  <header><h1>[ STEGO VAULT // JENIA ]</h1><span class="b">PIXEL CRYPT</span></header>
-  <label class="up">
-    <div style="font-size:13px;font-weight:bold;margin-bottom:3px">📂 ВЫБРАТЬ КАРТИНКУ ИЗ ГАЛЕРЕИ</div>
-    <div style="font-size:11px;color:#6ee7b7">Для шифрования или чтения секрета</div>
-    <input type="file" accept="image/*" onchange="loadImg(this.files[0])">
-  </label>
-  <img id="prev" alt="Preview">
-  <input type="text" id="pwd" placeholder="Секретный пароль...">
-  <textarea id="msg" placeholder="Тайное сообщение (для чтения оставь пустым)..."></textarea>
-  <div class="btns">
-    <button onclick="hideText()">СПРЯТАТЬ В ФОТО</button>
-    <button class="dec" onclick="readText()">ИЗВЛЕЧЬ ИЗ ФОТО</button>
-  </div>
-  <div id="out"></div>
-</div>
-<script>
-let imgObj=null;
-const out=(t,c)=>{const o=document.getElementById('out');o.style.display='block';o.style.color=c||'#ffd700';o.textContent=t;};
-function loadImg(f){if(!f)return;const r=new FileReader();r.onload=e=>{const im=new Image();im.onload=()=>{imgObj=im;const p=document.getElementById('prev');p.src=im.src;p.style.display='block';out('Фото загружено ('+im.width+'x'+im.height+')','#00ff41');};im.src=e.target.result;};r.readAsDataURL(f);}
-const xor=(s,k)=>{if(!k)return s;let r='';for(let i=0;i<s.length;i++)r+=String.fromCharCode(s.charCodeAt(i)^k.charCodeAt(i%k.length));return r;};
-function hideText(){
-  if(!imgObj)return out('Выбери картинку!','#f43f5e');
-  const raw=document.getElementById('msg').value;if(!raw)return out('Впиши текст!','#f43f5e');
-  const key=document.getElementById('pwd').value||'jenia';
-  const enc='JV:'+btoa(unescape(encodeURIComponent(xor(raw,key))))+'#E#';
-  const c=document.createElement('canvas');c.width=imgObj.width;c.height=imgObj.height;
-  const ctx=c.getContext('2d');ctx.drawImage(imgObj,0,0);
-  const id=ctx.getImageData(0,0,c.width,c.height),d=id.data;
-  if(enc.length*8>d.length/4*3)return out('Фото слишком маленькое!','#f43f5e');
-  let bi=0;
-  for(let i=0;i<enc.length;i++){
-    const cd=enc.charCodeAt(i);
-    for(let b=7;b>=0;b--){const bit=(cd>>b)&1,px=Math.floor(bi/3)*4+(bi%3);d[px]=(d[px]&254)|bit;bi++;}
-  }
-  ctx.putImageData(id,0,0);
-  const a=document.createElement('a');a.href=c.toDataURL('image/png');a.download='secret_'+Date.now()+'.png';a.click();
-  out('ГОТОВО! Скачан файл secret.png. Кидай в чат КАК ФАЙЛ!','#00ff41');
-}
-function readText(){
-  if(!imgObj)return out('Выбери картинку!','#f43f5e');
-  const key=document.getElementById('pwd').value||'jenia';
-  const c=document.createElement('canvas');c.width=imgObj.width;c.height=imgObj.height;
-  const ctx=c.getContext('2d');ctx.drawImage(imgObj,0,0);
-  const d=ctx.getImageData(0,0,c.width,c.height).data;
-  let ch='',cur=0,bits=0,lim=Math.min(d.length,150000);
-  for(let i=0;i<lim;i++){
-    if(i%4===3)continue;
-    cur=(cur<<1)|(d[i]&1);bits++;
-    if(bits===8){ch+=String.fromCharCode(cur);if(ch.endsWith('#E#'))break;cur=0;bits=0;}
-  }
-  if(!ch.startsWith('JV:')||!ch.endsWith('#E#'))return out('Секрет не найден (или фото сжато).','#f43f5e');
-  try{out('СЕКРЕТ: '+xor(decodeURIComponent(escape(atob(ch.slice(3,-3)))),key),'#ffd700');}
-  catch(e){out('Неверный пароль!','#f43f5e');}
-}
-</script>
-</body>
-</html>
+<!DOCTYPE html><html lang="ru"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>C-FORGE 3D SWARM</title><style>
+body{background:#060913;color:#e2e8f0;font-family:system-ui,sans-serif;margin:0;padding:12px}
+.w{max-width:600px;margin:0 auto}.c{background:#0f172a;border:1px solid #1e293b;border-radius:12px;padding:12px;margin-bottom:10px}
+h1{margin:0;font-size:17px;color:#38bdf8}.v{font-size:15px;font-weight:700;color:#34d399;margin-top:3px}
+.t{font-size:12px;color:#cbd5e1;margin-top:4px}canvas{width:100%;height:230px;background:#090d1a;border-radius:12px;display:block;margin-bottom:10px;touch-action:none}
+button{width:100%;padding:12px;background:#0284c7;color:#fff;border:none;border-radius:10px;font-weight:700;margin-top:6px}
+</style></head><body><div class="w">
+<div class="c"><h1>🧬 C-FORGE AEGIS // 3D ОСТРОВ РОЯ</h1><div class="v">Gen #258 • 10100 XP • 3D: 27/27 • Эмпатия: 96/100 (2026-12-07 17:12 UTC)</div></div>
+<canvas id="cv"></canvas>
+<div class="c"><div style="font-size:11px;color:#64748b">🤝 ЭМПАТИЯ РОЯ</div><div class="t" id="eb">Наставник поддержал слабого агента без штрафа</div></div>
+<div class="c"><div style="font-size:11px;color:#64748b">🗣️ СПОРЩИКИ (СТРАТЕГ • КРИТИК • НОВАТОР)</div><div class="t" id="db">Дебаты: [Стратег] Усилить C-маску | [Критик] Отсечь дубли | [Новатор] Гибрид WASM+Swarm</div></div>
+<div class="c"><div id="ws" class="t">Загрузка WASM...</div><button onclick="step()">⚡ Эволюция + спор агентов (WASM)</button></div>
+</div><script>
+const D={"gen": 258, "xp": 10100, "emp": 96, "emp_note": "Наставник поддержал слабого агента без штрафа", "debate": "Дебаты: [Стратег] Усилить C-маску | [Критик] Отсечь дубли | [Новатор] Гибрид WASM+Swarm", "cube": [{"x": -1, "y": -1, "z": -1, "dom": "MATH"}, {"x": -1, "y": 0, "z": -1, "dom": "MATH"}, {"x": 1, "y": 1, "z": -1, "dom": "MATH"}, {"x": -1, "y": 1, "z": -1, "dom": "MATH"}, {"x": 0, "y": -1, "z": -1, "dom": "MATH"}, {"x": 0, "y": 0, "z": -1, "dom": "MATH"}, {"x": 0, "y": 1, "z": -1, "dom": "MATH"}, {"x": 1, "y": -1, "z": -1, "dom": "MATH"}, {"x": 1, "y": 0, "z": -1, "dom": "MATH"}, {"x": -1, "y": -1, "z": 0, "dom": "CHESS"}, {"x": -1, "y": -1, "z": 1, "dom": "SWARM"}, {"x": -1, "y": 0, "z": 0, "dom": "CHESS"}, {"x": -1, "y": 0, "z": 1, "dom": "SWARM"}, {"x": -1, "y": 1, "z": 0, "dom": "CHESS"}, {"x": -1, "y": 1, "z": 1, "dom": "SWARM"}, {"x": 0, "y": -1, "z": 0, "dom": "CHESS"}, {"x": 0, "y": -1, "z": 1, "dom": "SWARM"}, {"x": 0, "y": 0, "z": 0, "dom": "CHESS"}, {"x": 0, "y": 0, "z": 1, "dom": "SWARM"}, {"x": 0, "y": 1, "z": 0, "dom": "CHESS"}, {"x": 0, "y": 1, "z": 1, "dom": "SWARM"}, {"x": 1, "y": -1, "z": 0, "dom": "CHESS"}, {"x": 1, "y": -1, "z": 1, "dom": "SWARM"}, {"x": 1, "y": 0, "z": 0, "dom": "CHESS"}, {"x": 1, "y": 0, "z": 1, "dom": "SWARM"}, {"x": 1, "y": 1, "z": 0, "dom": "CHESS"}, {"x": 1, "y": 1, "z": 1, "dom": "SWARM"}], "wasm": "AGFzbQEAAAABFwRgAABgAn9/AX9gA35+fwF/YAJ+fgF/AwUEAAECAwQFAXABAQEFAwEAAgZGC38BQYCIBAt/AEGACAt/AEGACAt/AEGACAt/AEGAiAQLfwBBgAgLfwBBgIgEC38AQYCACAt/AEEAC38AQQELfwBBgIAECweTAhAGbWVtb3J5AgARX193YXNtX2NhbGxfY3RvcnMAABBjZm9yZ2VfYmVuY2hfb3BzAAETY2hlc3NfZXZhbF9iaXRib2FyZAACEmdyYXBoX2MzX2ZyZWVfcGFpcgADGV9faW5kaXJlY3RfZnVuY3Rpb25fdGFibGUBAAxfX2Rzb19oYW5kbGUDAQpfX2RhdGFfZW5kAwILX19zdGFja19sb3cDAwxfX3N0YWNrX2hpZ2gDBA1fX2dsb2JhbF9iYXNlAwULX19oZWFwX2Jhc2UDBgpfX2hlYXBfZW5kAwcNX19tZW1vcnlfYmFzZQMIDF9fdGFibGVfYmFzZQMJFV9fd2FzbV9maXJzdF9wYWdlX2VuZAMKCvoBBAIAC7wBAgF/AX4CQCAADQBBAA8LIABBAXEhAiABrUIghkKV+Kn6l7fem55/hSEDAkACQCAAQQFHDQBBACEADAELIABBfnEhAUEAIQADQCAAIANCDYYgA4UiA0IHiCADhSIDQhGGIAOFIgN7p2ogA0INhiADhSIDQgeIIAOFIgNCEYYgA4UiA3unaiEAIAFBfmoiAQ0ACwsCQCACRQ0AIAAgA0INhiADhSIDQgeIIAOFIgNCEYYgA4V7p2ohAAsgAAsuACAAe6cgAXuna0EMbCACaiAAQoCAgMCBA4N7pyABQoCAgMCBA4N7p2tBEmxqCwgAIAEgAINQCwB9BG5hbWUAERBjZm9yZ2Vfd2FzbS53YXNtAU8EABFfX3dhc21fY2FsbF9jdG9ycwEQY2ZvcmdlX2JlbmNoX29wcwITY2hlc3NfZXZhbF9iaXRib2FyZAMSZ3JhcGhfYzNfZnJlZV9wYWlyBxIBAA9fX3N0YWNrX3BvaW50ZXIAOAlwcm9kdWNlcnMBDHByb2Nlc3NlZC1ieQEMVWJ1bnR1IGNsYW5nETIxLjEuOCAoNnVidW50dTEpAJQBD3RhcmdldF9mZWF0dXJlcwgrC2J1bGstbWVtb3J5Kw9idWxrLW1lbW9yeS1vcHQrFmNhbGwtaW5kaXJlY3Qtb3ZlcmxvbmcrCm11bHRpdmFsdWUrD211dGFibGUtZ2xvYmFscysTbm9udHJhcHBpbmctZnB0b2ludCsPcmVmZXJlbmNlLXR5cGVzKwhzaWduLWV4dA=="};let fn=null,bf=0,bs=1,lg=0;
+(async()=>{if(!D.wasm)return;const b=Uint8Array.from(atob(D.wasm),c=>c.charCodeAt(0));fn=(await WebAssembly.instantiate(b,{env:{}})).instance.exports.cforge_bench_ops;step();})();
+function step(){if(!fn)return;lg++;const t0=performance.now();let w=999,bn=0;
+for(let i=0;i<16;i++){const s=(Math.random()*1e9)>>>0,a=fn(250000,s),f=65+((a%1000)/1000)*32;if(f>bn)bn=f;if(f<w)w=f;if(f>bf){bf=f;bs=s;}}
+const dt=(performance.now()-t0).toFixed(1),m=((4e6)/(dt*1000)).toFixed(1);
+document.getElementById('ws').innerHTML=`Остров #${lg} | WASM: <b>${m} млн оп/с</b> | Лидер: <b>${bf.toFixed(2)}</b>`;
+document.getElementById('eb').innerHTML=`🤝 Наставник (${bn.toFixed(1)}) подтянул слабого (${w.toFixed(1)} -> <b>${((w+bn)/2).toFixed(1)}</b>) без штрафа.`;
+document.getElementById('db').innerHTML=`[Стратег]: Маска seed:${bs} | [Критик]: Порог > 92% | [Новатор]: Скрестить с SWARM -> <b>ПРЯНИК +40 XP</b>`;}
+const cv=document.getElementById('cv'),ctx=cv.getContext('2d');let ay=0.6,ax=0.4,dr=false,lx=0,ly=0;
+cv.onpointerdown=e=>{dr=true;lx=e.clientX;ly=e.clientY};window.onpointerup=()=>dr=false;
+cv.onpointermove=e=>{if(!dr)return;ay+=(e.clientX-lx)*0.01;ax+=(e.clientY-ly)*0.01;lx=e.clientX;ly=e.clientY};
+function loop(){const w=cv.width=cv.clientWidth*2,h=cv.height=cv.clientHeight*2;ctx.clearRect(0,0,w,h);if(!dr)ay+=0.008;
+const cx=w/2,cy=h/2,sc=Math.min(w,h)*0.24,cols={MATH:'#38bdf8',CHESS:'#f59e0b',SWARM:'#34d399'};
+for(const p of D.cube){const rx=p.x*Math.cos(ay)-p.z*Math.sin(ay),rz=p.x*Math.sin(ay)+p.z*Math.cos(ay),ry=p.y*Math.cos(ax)-rz*Math.sin(ax),fz=p.y*Math.sin(ax)+rz*Math.cos(ax)+4;
+ctx.beginPath();ctx.arc(cx+(rx/fz)*sc*2.4,cy+(ry/fz)*sc*2.4,Math.max(6,18/fz),0,6.28);ctx.fillStyle=cols[p.dom]||'#38bdf8';ctx.fill();}
+requestAnimationFrame(loop);}loop();
+</script></body></html>
